@@ -21,6 +21,12 @@ import { CopyStatus, LoanStatus, ReservationStatus, OrderStatus } from '@prisma/
  * @returns {Object} Prisma filter object
  */
 const buildDashboardFilter = ({ startDate, endDate }) => {
+  if (
+  (startDate && Number.isNaN(new Date(startDate).getTime())) ||
+  (endDate && Number.isNaN(new Date(endDate).getTime()))
+) {
+  throw new ApiError(400, 'Invalid dashboard date range.');
+}
   const filter = {};
   if (startDate || endDate) {
     filter.createdAt = {};
