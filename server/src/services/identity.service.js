@@ -8,7 +8,10 @@ import { prisma } from '../lib/prisma.js';
  * @returns {Promise<string>} Unique formatted username
  */
 export const generateFormattedUsername = async (baseName) => {
-  let candidate = baseName ? baseName.toLowerCase().replace(/[^a-z0-9_]/g, '') : 'bibliophile';
+  let candidate =
+  typeof baseName === 'string'
+    ? baseName.toLowerCase().replace(/[^a-z0-9_]/g, '')
+    : 'bibliophile';
   if (!candidate) candidate = 'bibliophile';
   
   let counter = 2;
