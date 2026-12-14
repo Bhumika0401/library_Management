@@ -1,3 +1,4 @@
+
 /**
  * Normalize backend API and network errors into a consistent structure for UI components.
  *
@@ -14,28 +15,34 @@ export const normalizeError = (error) => {
   if (!error) return normalized;
 
   if (error.response) {
-    // Server responded with an error status (4xx, 5xx)
     const { status, data } = error.response;
-    normalized.status = status;
+    normalized.status = status ?? null;
 
     if (data && typeof data === 'object') {
-      normalized.message = data.message || normalized.message;
+      if (typeof data.message === 'string' && data.message.trim()) {
+        normalized.message = data.message;
+      }
 
-      // Map structured backend validation fields (e.g. [{ field: 'email', message: '...' }])
       if (Array.isArray(data.errors)) {
         data.errors.forEach((err) => {
-          if (err && err.field) {
-            normalized.fieldErrors[err.field] = err.message;
+          if (
+            err &&
+            typeof err.field === 'string' &&
+            err.field.trim()
+          ) {
+            normalized.fieldErrors[err.field] =
+              typeof err.message === 'string'
+                ? err.message
+                : 'Invalid value.';
           }
         });
       }
     }
   } else if (error.request) {
-    // Request was made but no response received (network offline or server down)
-    normalized.message = 'The server is currently unreachable. Please check your connection and try again.';
-  } else {
-    // Configuration or setup error
-    normalized.message = error.message || normalized.message;
+    normalized.message =
+      'The server is currently unreachable. Please check your connection and try again.';
+  } else if (typeof error.message === 'string' && error.message.trim()) {
+    normalized.message = error.message;
   }
 
   return normalized;
