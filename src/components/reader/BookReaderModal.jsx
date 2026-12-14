@@ -434,13 +434,18 @@ useEffect(() => {
     }
   }, [book?.id]);
 
-  useEffect(() => {
-    if (book?.id) {
-      try {
-        localStorage.setItem(`avelis_annotations_${book.id}`, JSON.stringify(annotations));
-      } catch (_) {}
+ useEffect(() => {
+  if (book?.id) {
+    try {
+      localStorage.setItem(
+        `avelis_annotations_${book.id}`,
+        JSON.stringify(annotations)
+      );
+    } catch (error) {
+      console.error("Unable to save reader annotations:", error);
     }
-  }, [annotations, book?.id]);
+  }
+}, [annotations, book?.id]);
 
   // Push current page state to Undo Stack
   const pushToUndo = useCallback(
