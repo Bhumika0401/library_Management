@@ -330,7 +330,47 @@ export const BookReaderModal = ({ isOpen, onClose, book }) => {
   const [isAnnotating, setIsAnnotating] = useState(false);
   const [activeHighlightColor, setActiveHighlightColor] = useState("#FDE047");
   const [pageNotes, setPageNotes] = useState({});
+const [notesBookId, setNotesBookId] = useState(null);
 
+useEffect(() => {
+  if (!book?.id) {
+    setPageNotes({});
+    setNotesBookId(null);
+    return;
+  }
+
+  try {
+    const savedNotes = localStorage.getItem(
+      `avelis_notes_${book.id}`
+    );
+
+    const parsedNotes = savedNotes ? JSON.parse(savedNotes) : {};
+
+    setPageNotes(
+      parsedNotes && typeof parsedNotes === "object" && !Array.isArray(parsedNotes)
+        ? parsedNotes
+        : {}
+    );
+  } catch (error) {
+    console.error("Unable to restore reading notes:", error);
+    setPageNotes({});
+  }
+
+  setNotesBookId(book.id);
+}, [book?.id]);
+
+useEffect(() => {
+  if (!book?.id || notesBookId !== book.id) return;
+
+  try {
+    localStorage.setItem(
+      `avelis_notes_${book.id}`,
+      JSON.stringify(pageNotes)
+    );
+  } catch (error) {
+    console.error("Unable to save reading notes:", error);
+  }
+}, [pageNotes, book?.id, notesBookId]);
   // Canvas Freehand Vector Drawing State
   const [activeTool, setActiveTool] = useState("none"); // 'pen' | 'highlighter' | 'eraser' | 'none'
   const [penColor, setPenColor] = useState("#C9A227");
