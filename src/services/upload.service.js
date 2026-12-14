@@ -42,9 +42,15 @@ const uploadFileWithProgress = (path, file, onProgress) => {
         } else {
           reject(new Error(response.message || `Upload failed with status ${xhr.status}`));
         }
-      } catch (e) {
-        reject(new Error(`Failed to parse response: ${xhr.responseText}`));
-      }
+      } catch (error) {
+  reject(
+    new Error(
+      xhr.responseText
+        ? 'Invalid response received from upload server.'
+        : 'Upload server returned an empty response.'
+    )
+  );
+}
     };
 
     xhr.onerror = () => {
