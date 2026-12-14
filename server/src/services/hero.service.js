@@ -34,6 +34,10 @@ export const getHeroSettings = async () => {
 };
 
 export const saveHeroSettings = async (data) => {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Invalid hero settings data.');
+  }
+
   await ensureDataFile();
   const current = await getHeroSettings();
   const updated = {

@@ -330,7 +330,47 @@ export const BookReaderModal = ({ isOpen, onClose, book }) => {
   const [isAnnotating, setIsAnnotating] = useState(false);
   const [activeHighlightColor, setActiveHighlightColor] = useState("#FDE047");
   const [pageNotes, setPageNotes] = useState({});
+const [notesBookId, setNotesBookId] = useState(null);
 
+useEffect(() => {
+  if (!book?.id) {
+    setPageNotes({});
+    setNotesBookId(null);
+    return;
+  }
+
+  try {
+    const savedNotes = localStorage.getItem(
+      `avelis_notes_${book.id}`
+    );
+
+    const parsedNotes = savedNotes ? JSON.parse(savedNotes) : {};
+
+    setPageNotes(
+      parsedNotes && typeof parsedNotes === "object" && !Array.isArray(parsedNotes)
+        ? parsedNotes
+        : {}
+    );
+  } catch (error) {
+    console.error("Unable to restore reading notes:", error);
+    setPageNotes({});
+  }
+
+  setNotesBookId(book.id);
+}, [book?.id]);
+
+useEffect(() => {
+  if (!book?.id || notesBookId !== book.id) return;
+
+  try {
+    localStorage.setItem(
+      `avelis_notes_${book.id}`,
+      JSON.stringify(pageNotes)
+    );
+  } catch (error) {
+    console.error("Unable to save reading notes:", error);
+  }
+}, [pageNotes, book?.id, notesBookId]);
   // Canvas Freehand Vector Drawing State
   const [activeTool, setActiveTool] = useState("none"); // 'pen' | 'highlighter' | 'eraser' | 'none'
   const [penColor, setPenColor] = useState("#C9A227");
@@ -340,15 +380,39 @@ export const BookReaderModal = ({ isOpen, onClose, book }) => {
   const [highlightMode, setHighlightMode] = useState("word"); // 'word' | 'line'
 
   // Vector Annotations Data Model: { [pageNumber]: [ { id, tool, color, width, opacity, mode, points } ] }
-  const [annotations, setAnnotations] = useState(() => {
-    if (book?.id) {
-      try {
-        const saved = localStorage.getItem(`avelis_annotations_${book.id}`);
-        if (saved) return JSON.parse(saved);
-      } catch (_) {}
+ const [annotations, setAnnotations] = useState(() => {
+  if (!book?.id) return {};
+
+  try {
+    const saved = localStorage.getItem(
+      `avelis_annotations_${book.id}`
+    );
+
+    if (!saved) return {};
+
+    const parsed = JSON.parse(saved);
+
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed)
+    ) {
+      return {};
     }
+
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        ([page, strokes]) =>
+          /^\d+$/.test(page) &&
+          Number(page) >= 1 &&
+          Array.isArray(strokes)
+      )
+    );
+  } catch (error) {
+    console.error("Unable to restore annotations:", error);
     return {};
-  });
+  }
+});
 
   // Per-page Undo and Redo Stack history
   const [undoStack, setUndoStack] = useState({});
@@ -370,13 +434,18 @@ export const BookReaderModal = ({ isOpen, onClose, book }) => {
     }
   }, [book?.id]);
 
-  useEffect(() => {
-    if (book?.id) {
-      try {
-        localStorage.setItem(`avelis_annotations_${book.id}`, JSON.stringify(annotations));
-      } catch (_) {}
+ useEffect(() => {
+  if (book?.id) {
+    try {
+      localStorage.setItem(
+        `avelis_annotations_${book.id}`,
+        JSON.stringify(annotations)
+      );
+    } catch (error) {
+      console.error("Unable to save reader annotations:", error);
     }
-  }, [annotations, book?.id]);
+  }
+}, [annotations, book?.id]);
 
   // Push current page state to Undo Stack
   const pushToUndo = useCallback(

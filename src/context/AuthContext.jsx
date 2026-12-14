@@ -252,23 +252,28 @@ export const AuthProvider = ({ children }) => {
   };
 
   const updateAvatar = async (dataUrl) => {
-    if (!authState.user) return;
-    const userKey = authState.user.id || authState.user.email;
+  if (!authState.user) return;
+
+  const userKey = authState.user.id || authState.user.email;
+
+  try {
+    await apiClient.patch("/users/me", { avatarUrl: dataUrl });
+
     localStorage.setItem(`avelis_custom_avatar_${userKey}`, dataUrl);
     localStorage.setItem("avelis_custom_avatar", dataUrl);
-
-    try {
-      await apiClient.patch("/users/me", { avatarUrl: dataUrl });
-    } catch (_) {}
 
     const updatedUser = {
       ...authState.user,
       avatar: dataUrl,
       avatarUrl: dataUrl,
     };
+
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(updatedUser));
     setAuthState((prev) => ({ ...prev, user: updatedUser }));
-  };
+  } catch (err) {
+    throw normalizeError(err);
+  }
+};
 
   const resetAvatar = async () => {
     if (!authState.user) return;
