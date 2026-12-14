@@ -11,7 +11,7 @@ export function extractPdfPageCount(buffer) {
     const counts = pagesMatches.map(m => {
       const match = m.match(/\/Count\s+(\d+)/);
       return match ? parseInt(match[1], 10) : 0;
-    }).filter(n => n > 0);
+    }).filter(n => n > 0 && n < 10000);
     if (counts.length > 0) return Math.max(...counts);
   }
 
