@@ -8,7 +8,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_U
  * @param {string} path - Relative API endpoint path ('/uploads/book-cover' or '/uploads/book-pdf')
  * @param {File} file - File object from file input
  * @param {function(number): void} onProgress - Progress callback receiving percentage (0..100)
- * @returns {Promise<{ bucket: string, path: string, fileUrl: string }>}
+ 
  */
 const uploadFileWithProgress = (path, file, onProgress) => {
   return new Promise((resolve, reject) => {
