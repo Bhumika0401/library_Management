@@ -385,11 +385,23 @@ useEffect(() => {
 
     const parsedNotes = savedNotes ? JSON.parse(savedNotes) : {};
 
-    setPageNotes(
-      parsedNotes && typeof parsedNotes === "object" && !Array.isArray(parsedNotes)
-        ? parsedNotes
-        : {}
-    );
+ const validNotes = {};
+
+if (parsedNotes && typeof parsedNotes === "object" && !Array.isArray(parsedNotes)) {
+  Object.entries(parsedNotes).forEach(([page, notes]) => {
+    if (Array.isArray(notes)) {
+      validNotes[page] = notes.filter(
+        (note) =>
+          note &&
+          typeof note === "object" &&
+          (typeof note.id === "string" || typeof note.id === "number") &&
+          typeof note.text === "string"
+      );
+    }
+  });
+}
+
+setPageNotes(validNotes);
   } catch (error) {
     console.error("Unable to restore reading notes:", error);
     setPageNotes({});
