@@ -124,6 +124,14 @@ if (pts.length === 0) {
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, [renderCanvas]);
+  useEffect(() => {
+  return () => {
+    if (animFrameId.current !== null) {
+      cancelAnimationFrame(animFrameId.current);
+      animFrameId.current = null;
+    }
+  };
+}, []);
 
   const getNormalizedPos = (e) => {
     const canvas = canvasRef.current;
@@ -512,7 +520,10 @@ useEffect(() => {
         const currentStrokes = annotations[pageNum] || [];
         return {
           ...prev,
-          [pageNum]: [...pageUndo, JSON.parse(JSON.stringify(currentStrokes))],
+         [pageNum]: [
+  ...pageUndo,
+  JSON.parse(JSON.stringify(currentStrokes)),
+].slice(-50),
         };
       });
       setRedoStack((prev) => ({ ...prev, [pageNum]: [] }));
