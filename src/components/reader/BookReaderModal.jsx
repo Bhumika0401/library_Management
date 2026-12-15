@@ -417,35 +417,61 @@ useEffect(() => {
   // Per-page Undo and Redo Stack history
   const [undoStack, setUndoStack] = useState({});
   const [redoStack, setRedoStack] = useState({});
+  const [annotationsBookId, setAnnotationsBookId] = useState(null);
+  
 
   // Restore & Save Annotations per Book ID
   useEffect(() => {
-    if (book?.id) {
-      try {
-        const saved = localStorage.getItem(`avelis_annotations_${book.id}`);
-        if (saved) {
-          setAnnotations(JSON.parse(saved));
-        } else {
-          setAnnotations({});
-        }
-      } catch (_) {}
-      setUndoStack({});
-      setRedoStack({});
-    }
-  }, [book?.id]);
-
- useEffect(() => {
-  if (book?.id) {
-    try {
-      localStorage.setItem(
-        `avelis_annotations_${book.id}`,
-        JSON.stringify(annotations)
-      );
-    } catch (error) {
-      console.error("Unable to save reader annotations:", error);
-    }
+  if (!book?.id) {
+    setAnnotations({});
+    setAnnotationsBookId(null);
+    return;
   }
-}, [annotations, book?.id]);
+
+  try {
+    const saved = localStorage.getItem(
+      `avelis_annotations_${book.id}`
+    );
+
+    const parsed = saved ? JSON.parse(saved) : {};
+
+    const validAnnotations =
+      parsed &&
+      typeof parsed === "object" &&
+      !Array.isArray(parsed)
+        ? Object.fromEntries(
+            Object.entries(parsed).filter(
+              ([page, strokes]) =>
+                /^\d+$/.test(page) &&
+                Number(page) >= 1 &&
+                Array.isArray(strokes)
+            )
+          )
+        : {};
+
+    setAnnotations(validAnnotations);
+  } catch (error) {
+    console.error("Unable to restore annotations:", error);
+    setAnnotations({});
+  }
+
+  setAnnotationsBookId(book.id);
+  setUndoStack({});
+  setRedoStack({});
+}, [book?.id]);
+
+useEffect(() => {
+  if (!book?.id || annotationsBookId !== book.id) return;
+
+  try {
+    localStorage.setItem(
+      `avelis_annotations_${book.id}`,
+      JSON.stringify(annotations)
+    );
+  } catch (error) {
+    console.error("Unable to save reader annotations:", error);
+  }
+}, [annotations, book?.id, annotationsBookId]);
 
   // Push current page state to Undo Stack
   const pushToUndo = useCallback(
