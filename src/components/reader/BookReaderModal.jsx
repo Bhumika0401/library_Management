@@ -74,7 +74,21 @@ const PageCanvasOverlay = ({
         ctx.lineJoin = "round";
       }
 
-      const pts = stroke.points;
+      const pts = stroke.points.filter(
+  (point) =>
+    point &&
+    Number.isFinite(point.x) &&
+    Number.isFinite(point.y) &&
+    point.x >= 0 &&
+    point.x <= 1 &&
+    point.y >= 0 &&
+    point.y <= 1
+);
+
+if (pts.length === 0) {
+  ctx.restore();
+  return;
+}
       if (pts.length === 1) {
         const x = pts[0].x * width;
         const y = pts[0].y * height;
@@ -110,6 +124,14 @@ const PageCanvasOverlay = ({
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, [renderCanvas]);
+  useEffect(() => {
+  return () => {
+    if (animFrameId.current !== null) {
+      cancelAnimationFrame(animFrameId.current);
+      animFrameId.current = null;
+    }
+  };
+}, []);
 
   const getNormalizedPos = (e) => {
     const canvas = canvasRef.current;
@@ -128,34 +150,51 @@ const PageCanvasOverlay = ({
     return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
   };
 
-  const performEraserHitTest = (normPos) => {
-    const pageStrokes = annotations[pageNum] || [];
-    if (pageStrokes.length === 0) return;
+ 
+const performEraserHitTest = (normPos) => {
+  const pageStrokes = annotations[pageNum] || [];
+  if (pageStrokes.length === 0) return;
 
-    const eraserThreshold = 0.04;
-    let strokeErased = false;
+  const eraserThreshold = 0.04;
+  let strokeErased = false;
 
-    for (let i = pageStrokes.length - 1; i >= 0; i--) {
-      const stroke = pageStrokes[i];
-      const pts = stroke.points || [];
-      for (let j = 0; j < pts.length - 1; j++) {
-        const dist = distanceToSegment(
-          normPos.x,
-          normPos.y,
-          pts[j].x,
-          pts[j].y,
-          pts[j + 1].x,
-          pts[j + 1].y
-        );
-        if (dist < eraserThreshold) {
-          onEraseStroke(pageNum, stroke.id);
-          strokeErased = true;
-          break;
-        }
+  for (let i = pageStrokes.length - 1; i >= 0; i--) {
+    const stroke = pageStrokes[i];
+    const pts = stroke.points || [];
+
+    if (pts.length === 1) {
+      const dist = Math.hypot(
+        normPos.x - pts[0].x,
+        normPos.y - pts[0].y
+      );
+
+      if (dist < eraserThreshold) {
+        onEraseStroke(pageNum, stroke.id);
+        strokeErased = true;
+        break;
       }
-      if (strokeErased) break;
     }
-  };
+
+    for (let j = 0; j < pts.length - 1; j++) {
+      const dist = distanceToSegment(
+        normPos.x,
+        normPos.y,
+        pts[j].x,
+        pts[j].y,
+        pts[j + 1].x,
+        pts[j + 1].y
+      );
+
+      if (dist < eraserThreshold) {
+        onEraseStroke(pageNum, stroke.id);
+        strokeErased = true;
+        break;
+      }
+    }
+
+    if (strokeErased) break;
+  }
+};
 
   const handlePointerDown = (e) => {
     if (activeTool === "none") return;
@@ -346,11 +385,23 @@ useEffect(() => {
 
     const parsedNotes = savedNotes ? JSON.parse(savedNotes) : {};
 
-    setPageNotes(
-      parsedNotes && typeof parsedNotes === "object" && !Array.isArray(parsedNotes)
-        ? parsedNotes
-        : {}
-    );
+ const validNotes = {};
+
+if (parsedNotes && typeof parsedNotes === "object" && !Array.isArray(parsedNotes)) {
+  Object.entries(parsedNotes).forEach(([page, notes]) => {
+    if (Array.isArray(notes)) {
+      validNotes[page] = notes.filter(
+        (note) =>
+          note &&
+          typeof note === "object" &&
+          (typeof note.id === "string" || typeof note.id === "number") &&
+          typeof note.text === "string"
+      );
+    }
+  });
+}
+
+setPageNotes(validNotes);
   } catch (error) {
     console.error("Unable to restore reading notes:", error);
     setPageNotes({});
@@ -417,35 +468,61 @@ useEffect(() => {
   // Per-page Undo and Redo Stack history
   const [undoStack, setUndoStack] = useState({});
   const [redoStack, setRedoStack] = useState({});
+  const [annotationsBookId, setAnnotationsBookId] = useState(null);
+  
 
   // Restore & Save Annotations per Book ID
   useEffect(() => {
-    if (book?.id) {
-      try {
-        const saved = localStorage.getItem(`avelis_annotations_${book.id}`);
-        if (saved) {
-          setAnnotations(JSON.parse(saved));
-        } else {
-          setAnnotations({});
-        }
-      } catch (_) {}
-      setUndoStack({});
-      setRedoStack({});
-    }
-  }, [book?.id]);
-
- useEffect(() => {
-  if (book?.id) {
-    try {
-      localStorage.setItem(
-        `avelis_annotations_${book.id}`,
-        JSON.stringify(annotations)
-      );
-    } catch (error) {
-      console.error("Unable to save reader annotations:", error);
-    }
+  if (!book?.id) {
+    setAnnotations({});
+    setAnnotationsBookId(null);
+    return;
   }
-}, [annotations, book?.id]);
+
+  try {
+    const saved = localStorage.getItem(
+      `avelis_annotations_${book.id}`
+    );
+
+    const parsed = saved ? JSON.parse(saved) : {};
+
+    const validAnnotations =
+      parsed &&
+      typeof parsed === "object" &&
+      !Array.isArray(parsed)
+        ? Object.fromEntries(
+            Object.entries(parsed).filter(
+              ([page, strokes]) =>
+                /^\d+$/.test(page) &&
+                Number(page) >= 1 &&
+                Array.isArray(strokes)
+            )
+          )
+        : {};
+
+    setAnnotations(validAnnotations);
+  } catch (error) {
+    console.error("Unable to restore annotations:", error);
+    setAnnotations({});
+  }
+
+  setAnnotationsBookId(book.id);
+  setUndoStack({});
+  setRedoStack({});
+}, [book?.id]);
+
+useEffect(() => {
+  if (!book?.id || annotationsBookId !== book.id) return;
+
+  try {
+    localStorage.setItem(
+      `avelis_annotations_${book.id}`,
+      JSON.stringify(annotations)
+    );
+  } catch (error) {
+    console.error("Unable to save reader annotations:", error);
+  }
+}, [annotations, book?.id, annotationsBookId]);
 
   // Push current page state to Undo Stack
   const pushToUndo = useCallback(
@@ -455,7 +532,10 @@ useEffect(() => {
         const currentStrokes = annotations[pageNum] || [];
         return {
           ...prev,
-          [pageNum]: [...pageUndo, JSON.parse(JSON.stringify(currentStrokes))],
+         [pageNum]: [
+  ...pageUndo,
+  JSON.parse(JSON.stringify(currentStrokes)),
+].slice(-50),
         };
       });
       setRedoStack((prev) => ({ ...prev, [pageNum]: [] }));
