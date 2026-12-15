@@ -128,34 +128,51 @@ const PageCanvasOverlay = ({
     return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
   };
 
-  const performEraserHitTest = (normPos) => {
-    const pageStrokes = annotations[pageNum] || [];
-    if (pageStrokes.length === 0) return;
+ 
+const performEraserHitTest = (normPos) => {
+  const pageStrokes = annotations[pageNum] || [];
+  if (pageStrokes.length === 0) return;
 
-    const eraserThreshold = 0.04;
-    let strokeErased = false;
+  const eraserThreshold = 0.04;
+  let strokeErased = false;
 
-    for (let i = pageStrokes.length - 1; i >= 0; i--) {
-      const stroke = pageStrokes[i];
-      const pts = stroke.points || [];
-      for (let j = 0; j < pts.length - 1; j++) {
-        const dist = distanceToSegment(
-          normPos.x,
-          normPos.y,
-          pts[j].x,
-          pts[j].y,
-          pts[j + 1].x,
-          pts[j + 1].y
-        );
-        if (dist < eraserThreshold) {
-          onEraseStroke(pageNum, stroke.id);
-          strokeErased = true;
-          break;
-        }
+  for (let i = pageStrokes.length - 1; i >= 0; i--) {
+    const stroke = pageStrokes[i];
+    const pts = stroke.points || [];
+
+    if (pts.length === 1) {
+      const dist = Math.hypot(
+        normPos.x - pts[0].x,
+        normPos.y - pts[0].y
+      );
+
+      if (dist < eraserThreshold) {
+        onEraseStroke(pageNum, stroke.id);
+        strokeErased = true;
+        break;
       }
-      if (strokeErased) break;
     }
-  };
+
+    for (let j = 0; j < pts.length - 1; j++) {
+      const dist = distanceToSegment(
+        normPos.x,
+        normPos.y,
+        pts[j].x,
+        pts[j].y,
+        pts[j + 1].x,
+        pts[j + 1].y
+      );
+
+      if (dist < eraserThreshold) {
+        onEraseStroke(pageNum, stroke.id);
+        strokeErased = true;
+        break;
+      }
+    }
+
+    if (strokeErased) break;
+  }
+};
 
   const handlePointerDown = (e) => {
     if (activeTool === "none") return;
