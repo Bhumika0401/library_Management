@@ -74,7 +74,21 @@ const PageCanvasOverlay = ({
         ctx.lineJoin = "round";
       }
 
-      const pts = stroke.points;
+      const pts = stroke.points.filter(
+  (point) =>
+    point &&
+    Number.isFinite(point.x) &&
+    Number.isFinite(point.y) &&
+    point.x >= 0 &&
+    point.x <= 1 &&
+    point.y >= 0 &&
+    point.y <= 1
+);
+
+if (pts.length === 0) {
+  ctx.restore();
+  return;
+}
       if (pts.length === 1) {
         const x = pts[0].x * width;
         const y = pts[0].y * height;
